@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZOMBIE QUIZ - CHUYẾN TÀU CUỐI CÙNG</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Mammoth.js for Word parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <!-- KaTeX for Math rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap');
+        
+        body, html {
+            font-family: 'Roboto', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            height: 100dvh; /* Sử dụng 100dvh để khóa chiều cao màn hình chuẩn xác trên mọi thiết bị */
+            overflow: hidden; /* Ngăn chặn cuộn trang toàn cục để tránh lỗi khuất nút */
+            user-select: none;
+        }
+
+        h1, h2, h3, .title-font {
+            font-family: 'Oswald', sans-serif;
+        }
+
+        .screen {
+            display: none;
+            height: 100%;
+            width: 100%;
+            overflow-y: auto;
+        }
+
+        .screen.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Custom Scrollbar cho các khu vực nội dung bên trong */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        /* Animations */
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .danger-bar-container {
+            position: relative;
+            height: 40px;
+            background: #1e293b;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 2px solid #334155;
+        }
+
+        .character-icon, .zombie-icon {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 24px;
+            transition: left 0.5s ease-in-out;
+            z-index: 10;
+        }
+
+        .option-btn {
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+        
+        .option-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            background-color: #334155;
+        }
+
+        .option-btn.selected {
+            border-color: #3b82f6;
+            background-color: #1e3a8a;
+        }
+
+        .option-btn.correct {
+            border-color: #10b981;
+            background-color: #064e3b;
+        }
+
+        .option-btn.wrong {
+            border-color: #ef4444;
+            background-color: #7f1d1d;
+        }
+
+        .option-btn.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .item-btn {
+            transition: transform 0.2s;
+        }
+        .item-btn:hover:not(:disabled) { transform: scale(1.1); }
+        .item-btn:disabled { filter: grayscale(100%); opacity: 0.4; cursor: not-allowed; }
+
+        /* Story Text Effect */
+        .typewriter-text {
+            white-space: pre-wrap;
+            display: inline-block;
+        }
+
+        .dark-mode-event {
+            background-color: #000 !important;
+        }
+        .dark-mode-event .question-box {
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+            background-color: #111;
+        }
+
+        #bg-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: url('https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?q=80&w=1920&auto=format&fit=crop') center/cover;
+            opacity: 0.2;
+            z-index: -1;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="bg-overlay"></div>
+
+    <!-- HOME SCREEN -->
+    <div id="home-screen" class="screen active justify-center items-center p-4">
+        <div class="text-center max-w-2xl w-full bg-slate-900/80 p-8 rounded-2xl border border-slate-700 shadow-2xl backdrop-blur-sm">
+            <h1 class="title-font text-5xl md:text-6xl text-red-500 font-bold mb-2 tracking-wider" style="text-shadow: 2px 2px 0 #000;">ZOMBIE QUIZ</h1>
+            <h2 class="title-font text-2xl md:text-3xl text-yellow-400 font-semibold mb-8 tracking-widest">CHUYẾN TÀU CUỐI CÙNG</h2>
+            
+            <div class="space-y-4 text-left">
+                <div>
+                    <label class="block text-slate-400 mb-1">Họ và tên học sinh *</label>
+                    <input type="text" id="player-name" class="w-full bg-slate-800 border border-slate-600 rounded p-3 text-white focus:outline-none focus:border-blue-500" placeholder="Nhập họ tên...">
+                </div>
+                <div>
+                    <label class="block text-slate-400 mb-1">Lớp *</label>
+                    <input type="text" id="player-class" class="w-full bg-slate-800 border border-slate-600 rounded p-3 text-white focus:outline-none focus:border-blue-500" placeholder="Nhập lớp...">
+                </div>
+                
+                <div class="border-t border-slate-700 pt-4 mt-4">
+                    <label class="block text-slate-400 mb-2">Ngân hàng câu hỏi (Tùy chọn)</label>
+                    <div class="flex gap-2">
+                        <label class="flex-1 cursor-pointer bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded p-3 text-center transition">
+                            <i class="fa-solid fa-file-word text-blue-400 mr-2"></i> Tải file .docx
+                            <input type="file" id="file-upload" accept=".docx" class="hidden">
+                        </label>
+                    </div>
+                    <div id="file-status" class="text-sm text-green-400 mt-2 hidden"></div>
+                </div>
+            </div>
+
+            <div class="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
+                <button id="btn-start" class="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-8 rounded-lg text-lg transition shadow-lg shadow-red-900/50 flex-1">
+                    <i class="fa-solid fa-play mr-2"></i> BẮT ĐẦU TRÒ CHƠI
+                </button>
+                <button id="btn-quick-play" class="bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-3 px-8 rounded-lg text-lg transition shadow-lg shadow-yellow-900/50 flex-1">
+                    <i class="fa-solid fa-bolt mr-2"></i> CHƠI NHANH
+                </button>
+            </div>
+            
+            <div class="mt-4 flex gap-4 justify-center">
+                <button id="btn-leaderboard-home" class="text-slate-400 hover:text-white transition">
+                    <i class="fa-solid fa-trophy mr-1"></i> Bảng xếp hạng
+                </button>
+                <button id="btn-sound-toggle" class="text-slate-400 hover:text-white transition">
+                    <i class="fa-solid fa-volume-up mr-1"></i> Âm thanh: Bật
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- STORY SCREEN -->
+    <div id="story-screen" class="screen justify-center items-center p-4">
+        <!-- Khung chứa nội dung được giới hạn chiều cao max-h-[90vh], các nút cố định dưới đáy khung -->
+        <div class="max-w-3xl w-full max-h-[90vh] h-full flex flex-col bg-black/95 p-6 md:p-8 rounded-xl border border-slate-700 shadow-2xl relative">
+            
+            <!-- Khu vực cuộn văn bản cốt truyện -->
+            <div class="text-green-500 font-mono text-lg md:text-xl leading-relaxed flex-1 overflow-y-auto mb-4 pr-2" id="story-text-container">
+                <span id="story-text" class="typewriter-text"></span><span class="animate-pulse">_</span>
+            </div>
+            
+            <!-- Khu vực cố định chứa nút bấm -->
+            <div class="shrink-0 flex justify-end gap-3 pt-4 border-t border-slate-700/80">
+                <button id="btn-skip-story" class="bg-slate-800 border border-slate-600 hover:bg-slate-700 text-slate-300 font-bold py-2 md:py-3 px-6 rounded-lg transition text-sm md:text-base">
+                    BỎ QUA
+                </button>
+                <button id="btn-start-journey" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 md:py-3 px-8 rounded-lg transition hidden text-base md:text-lg shadow-[0_0_15px_rgba(37,99,235,0.5)] border border-blue-400">
+                    TIẾP TỤC <i class="fa-solid fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME SCREEN -->
+    <div id="game-screen" class="screen p-4 flex-col">
+        <!-- Header -->
+        <header class="shrink-0 flex justify-between items-start bg-slate-900/80 p-4 rounded-xl border border-slate-700 mb-4 backdrop-blur-sm">
+            <div class="flex flex-col gap-2">
+                <div class="font-bold text-sm md:text-lg"><i class="fa-solid fa-user text-blue-400 w-5"></i> <span id="ui-name">Name</span> - <span id="ui-class">Class</span></div>
+                <div class="text-lg md:text-xl">
+                    <span id="life-1" class="text-red-500"><i class="fa-solid fa-heart"></i></span>
+                    <span id="life-2" class="text-red-500"><i class="fa-solid fa-heart"></i></span>
+                    <span id="life-3" class="text-red-500"><i class="fa-solid fa-heart"></i></span>
+                </div>
+                <div class="font-bold text-yellow-400 text-sm md:text-lg"><i class="fa-solid fa-train-tram w-5"></i> <span id="ui-stage">Toa 5: Lên tàu</span></div>
+            </div>
+            
+            <div class="flex flex-col items-end gap-2">
+                <div class="font-bold text-xl md:text-2xl title-font"><i class="fa-solid fa-star text-yellow-400"></i> <span id="ui-score">0</span></div>
+                <div class="font-bold text-orange-400 text-lg md:text-xl" id="ui-combo-container">Combo x<span id="ui-combo">1</span></div>
+                <div class="font-mono text-lg md:text-xl font-bold bg-slate-800 px-3 py-1 rounded border border-slate-600" id="ui-total-time">06:00</div>
+            </div>
+        </header>
+
+        <!-- Danger Bar -->
+        <div class="shrink-0 mb-4">
+            <div class="flex justify-between text-xs md:text-sm text-slate-400 mb-1">
+                <span>Vị trí của bạn</span>
+                <span>Zombie</span>
+            </div>
+            <div class="danger-bar-container">
+                <div class="character-icon" id="icon-player" style="left: 20%;">🏃</div>
+                <div class="zombie-icon" id="icon-zombie" style="left: 5%;">🧟</div>
+                <div class="absolute inset-0 border-t-2 border-dashed border-slate-600 top-1/2 opacity-30"></div>
+            </div>
+        </div>
+
+        <!-- Main Play Area: Bố cục Flex đảm bảo nút luôn ở đáy -->
+        <div class="flex-1 min-h-0 flex flex-col md:flex-row gap-4">
+            <div class="flex-1 bg-slate-800 border border-slate-700 rounded-xl p-4 md:p-6 flex flex-col question-box transition-colors duration-500 relative">
+                
+                <!-- Header của hộp câu hỏi -->
+                <div class="shrink-0 flex justify-between items-center mb-4 border-b border-slate-700 pb-2">
+                    <span class="font-bold text-blue-400 text-sm md:text-base" id="ui-question-num">Câu 1/10</span>
+                    <span class="font-mono text-red-400 font-bold bg-slate-900 px-2 py-1 rounded" id="ui-question-time">30s</span>
+                </div>
+                
+                <!-- Khu vực cuộn chứa nội dung câu hỏi, đáp án, lời giải, vật phẩm -->
+                <div class="flex-1 overflow-y-auto pr-2 pb-2">
+                    <div class="text-lg md:text-xl font-medium mb-6 leading-relaxed" id="ui-question-text">
+                        Nội dung câu hỏi sẽ hiển thị ở đây...
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4" id="ui-options">
+                        <!-- Options injected via JS -->
+                    </div>
+
+                    <div id="ui-explanation" class="hidden bg-slate-900/80 border border-blue-500/30 rounded p-4 mb-4 text-sm text-slate-300">
+                        <strong class="text-blue-400">Giải thích:</strong> <span id="ui-explanation-text"></span>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 mt-4" id="ui-items">
+                        <!-- Items injected via JS -->
+                    </div>
+                </div>
+
+                <!-- Khu vực cố định chứa các nút điều hướng chính ở đáy -->
+                <div class="shrink-0 flex justify-end gap-3 pt-4 border-t border-slate-700 mt-2">
+                    <button id="btn-submit" class="bg-blue-600 hover:bg-blue-700 disabled:bg-slate-700 disabled:text-slate-400 text-white font-bold py-2 md:py-3 px-6 md:px-8 rounded-lg transition text-base md:text-lg shadow-[0_0_15px_rgba(37,99,235,0.4)]" disabled>
+                        CHỐT ĐÁP ÁN
+                    </button>
+                    <button id="btn-continue" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 md:py-3 px-6 md:px-8 rounded-lg transition shadow-[0_0_20px_rgba(22,163,74,0.6)] hidden text-base md:text-lg border border-green-400">
+                        TIẾP TỤC <i class="fa-solid fa-arrow-right ml-2"></i>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- TRANSITION / MESSAGE SCREEN -->
+    <div id="transition-screen" class="screen justify-center items-center p-4">
+        <div class="max-w-2xl w-full max-h-[90vh] flex flex-col bg-slate-900 border border-slate-700 rounded-xl p-6 md:p-8 text-center shadow-2xl relative overflow-hidden">
+            <div class="absolute inset-0 bg-blue-500/10 animate-pulse"></div>
+            
+            <h2 class="shrink-0 title-font text-2xl md:text-3xl font-bold text-yellow-400 mb-6 relative z-10" id="transition-title">HOÀN THÀNH TOA 5</h2>
+            
+            <div class="flex-1 overflow-y-auto mb-4 relative z-10">
+                <div class="text-base md:text-lg leading-relaxed text-slate-300 min-h-[80px]" id="transition-text">
+                    Nội dung chuyển cảnh...
+                </div>
+                
+                <div id="transition-reward" class="mt-6 hidden">
+                    <p class="text-sm text-slate-400 mb-2">Bạn nhặt được:</p>
+                    <div class="inline-flex items-center gap-2 bg-slate-800 px-4 py-2 rounded-lg border border-yellow-500/50 text-yellow-400 font-bold text-xl">
+                        <span id="reward-icon"></span> <span id="reward-name"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Khu vực cố định chứa nút tiếp tục chuyển cảnh -->
+            <div class="shrink-0 flex justify-center pt-4 relative z-10">
+                <button id="btn-next-stage" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg transition hidden text-lg shadow-[0_0_15px_rgba(37,99,235,0.5)] border border-blue-400">
+                    TIẾP TỤC <i class="fa-solid fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- END SCREEN (WIN/LOSE) -->
+    <div id="end-screen" class="screen justify-center items-center p-4">
+        <div class="max-w-3xl w-full max-h-[90vh] flex flex-col bg-slate-900 border border-slate-700 rounded-xl p-6 md:p-8 text-center shadow-2xl">
+            <div class="flex-1 overflow-y-auto pr-2 pb-4">
+                <h1 class="title-font text-4xl md:text-5xl font-bold mb-2" id="end-title">KẾT QUẢ</h1>
+                <p class="text-lg md:text-xl text-slate-400 mb-8" id="end-subtitle">Thông báo kết quả...</p>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                    <div class="bg-slate-800 p-3 md:p-4 rounded-lg border border-slate-700">
+                        <div class="text-slate-400 text-xs md:text-sm">Tổng điểm</div>
+                        <div class="text-xl md:text-2xl font-bold text-yellow-400" id="end-score">0</div>
+                    </div>
+                    <div class="bg-slate-800 p-3 md:p-4 rounded-lg border border-slate-700">
+                        <div class="text-slate-400 text-xs md:text-sm">Câu đúng</div>
+                        <div class="text-xl md:text-2xl font-bold text-green-400" id="end-correct">0/10</div>
+                    </div>
+                    <div class="bg-slate-800 p-3 md:p-4 rounded-lg border border-slate-700">
+                        <div class="text-slate-400 text-xs md:text-sm">Max Combo</div>
+                        <div class="text-xl md:text-2xl font-bold text-orange-400" id="end-combo">x1</div>
+                    </div>
+                    <div class="bg-slate-800 p-3 md:p-4 rounded-lg border border-slate-700">
+                        <div class="text-slate-400 text-xs md:text-sm">Thời gian</div>
+                        <div class="text-xl md:text-2xl font-bold text-blue-400" id="end-time">00:00</div>
+                    </div>
+                </div>
+
+                <div class="mb-8 p-4 bg-slate-800 rounded-lg border border-yellow-500/30">
+                    <div class="text-sm text-slate-400 mb-1">Danh hiệu đạt được:</div>
+                    <div class="text-2xl md:text-3xl font-bold title-font text-yellow-400 tracking-wider" id="end-rank">NGƯỜI SỐNG SÓT</div>
+                </div>
+
+                <div id="edu-message" class="mb-4 p-4 bg-blue-900/30 border border-blue-500/30 rounded-lg text-blue-200 text-sm italic hidden">
+                    "Trong hành trình này, kiến thức chính là chìa khóa mở từng cánh cửa. Mỗi câu trả lời đúng không chỉ giúp bạn tiến về phía trước mà còn góp phần bảo vệ những người còn lại trên chuyến tàu. Hãy tiếp tục học hỏi, vì tri thức luôn là sức mạnh giúp chúng ta vượt qua mọi thử thách."
+                </div>
+            </div>
+
+            <!-- Buttons End Screen -->
+            <div class="shrink-0 flex flex-wrap gap-3 justify-center pt-4 border-t border-slate-700/50 mt-2">
+                <button id="btn-replay" class="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 md:py-3 px-6 rounded-lg transition">
+                    <i class="fa-solid fa-rotate-right mr-2"></i> CHƠI LẠI
+                </button>
+                <button id="btn-leaderboard-end" class="flex-1 sm:flex-none bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-2 md:py-3 px-6 rounded-lg transition">
+                    <i class="fa-solid fa-trophy mr-2"></i> XẾP HẠNG
+                </button>
+                <button id="btn-home" class="w-full sm:w-auto bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 md:py-3 px-6 rounded-lg transition">
+                    <i class="fa-solid fa-house mr-2"></i> TRANG CHỦ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LEADERBOARD SCREEN -->
+    <div id="leaderboard-screen" class="screen justify-center items-center p-4">
+        <div class="max-w-4xl w-full h-[90vh] flex flex-col bg-slate-900 border border-slate-700 rounded-xl p-6 shadow-2xl">
+            <h2 class="shrink-0 title-font text-2xl md:text-3xl font-bold text-yellow-400 mb-6 text-center"><i class="fa-solid fa-ranking-star"></i> TOP 10 CHIẾN BINH</h2>
+            
+            <div class="flex-1 overflow-x-auto overflow-y-auto mb-4 border border-slate-700 rounded-lg">
+                <table class="w-full text-left border-collapse min-w-[500px]">
+                    <thead class="sticky top-0 bg-slate-800 z-10">
+                        <tr class="text-slate-300 text-sm uppercase tracking-wider">
+                            <th class="p-3">Hạng</th>
+                            <th class="p-3">Học sinh</th>
+                            <th class="p-3">Lớp</th>
+                            <th class="p-3">Điểm</th>
+                            <th class="p-3">Danh hiệu</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body">
+                        <!-- Injected via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="shrink-0 mt-2 flex justify-between items-center border-t border-slate-700 pt-4">
+                <button id="btn-clear-lb" class="text-red-400 hover:text-red-300 transition text-sm">
+                    <i class="fa-solid fa-trash mr-1"></i> Xóa xếp hạng
+                </button>
+                <button id="btn-close-lb" class="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-8 rounded-lg transition">
+                    ĐÓNG
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- EVENT POPUP -->
+    <div id="event-popup" class="fixed inset-0 bg-black/80 z-50 hidden justify-center items-center p-4">
+        <div class="bg-slate-900 border-2 border-red-500 rounded-xl p-8 max-w-md w-full text-center animate-bounce shadow-[0_0_30px_rgba(239,68,68,0.5)] flex flex-col">
+            <div class="text-5xl mb-4" id="event-icon">🚨</div>
+            <h3 class="title-font text-2xl font-bold text-red-500 mb-2" id="event-title">BÁO ĐỘNG!</h3>
+            <p class="text-slate-300 mb-6 flex-1" id="event-desc">Zombie đã phát hiện ra bạn, chúng đang lao tới nhanh hơn!</p>
+            <button id="btn-continue-event" class="shrink-0 bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-8 rounded-xl w-full text-xl shadow-[0_0_20px_rgba(239,68,68,0.6)] border border-red-400 transition">
+                TIẾP TỤC
+            </button>
+        </div>
+    </div>
+
+    <!-- AUDIO SYSTEM (Web Audio API Synthesizer) -->
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let soundEnabled = true;
+
+        const sounds = {
+            playTone: (freq, type, duration, vol=0.1) => {
+                if(!soundEnabled) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            },
+            click: () => sounds.playTone(600, 'sine', 0.1),
+            correct: () => { sounds.playTone(523.25, 'sine', 0.1); setTimeout(()=>sounds.playTone(659.25, 'sine', 0.2), 100); },
+            wrong: () => { sounds.playTone(300, 'sawtooth', 0.3); setTimeout(()=>sounds.playTone(200, 'sawtooth', 0.4), 150); },
+            zombie: () => sounds.playTone(100, 'square', 0.5, 0.2),
+            doorClose: () => sounds.playTone(200, 'square', 0.2, 0.3),
+            alarm: () => { sounds.playTone(800, 'square', 0.5); setTimeout(()=>sounds.playTone(600, 'square', 0.5), 500); },
+            win: () => { [523.25, 659.25, 783.99, 1046.50].forEach((f,i) => setTimeout(()=>sounds.playTone(f,'sine',0.4), i*200)); }
+        };
+
+        document.getElementById('btn-sound-toggle').addEventListener('click', (e) => {
+            soundEnabled = !soundEnabled;
+            e.target.innerHTML = `<i class="fa-solid fa-volume-${soundEnabled ? 'up' : 'mute'} mr-1"></i> Âm thanh: ${soundEnabled ? 'Bật' : 'Tắt'}`;
+        });
+
+        // Resume AudioContext on first click (Browser policy)
+        document.body.addEventListener('click', () => {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+        }, {once:true});
+    </script>
+
+    <!-- GAME LOGIC -->
+    <script>
+        // --- DATA & STATE ---
+        const sampleQuestions = [
+            { id: 1, question: "Kim loại nào sau đây dẻo nhất?", options: { A: "Au", B: "Ag", C: "Cu", D: "Al" }, answer: "A", explanation: "Vàng (Au) là kim loại dẻo nhất, có thể dát mỏng đến mức ánh sáng xuyên qua." },
+            { id: 2, question: "Khí nào gây ra hiện tượng hiệu ứng nhà kính chủ yếu?", options: { A: "O2", B: "N2", C: "CO2", D: "H2" }, answer: "C", explanation: "CO2 (Cacbon đioxit) là nguyên nhân chính gây hiệu ứng nhà kính." },
+            { id: 3, question: "Công thức hóa học của axit sunfuric là?", options: { A: "HCl", B: "H2SO4", C: "HNO3", D: "H3PO4" }, answer: "B", explanation: "H2SO4 là axit sunfuric, một axit mạnh phổ biến." },
+            { id: 4, question: "Dung dịch làm quỳ tím chuyển sang màu xanh là?", options: { A: "NaCl", B: "NaOH", C: "HCl", D: "H2O" }, answer: "B", explanation: "NaOH là bazơ mạnh nên làm quỳ tím hóa xanh." },
+            { id: 5, question: "Chất nào sau đây là chất điện li yếu?", options: { A: "NaCl", B: "CH3COOH", C: "HCl", D: "NaOH" }, answer: "B", explanation: "CH3COOH (axit axetic) là axit yếu nên là chất điện li yếu." },
+            { id: 6, question: "Thành phần chính của thạch cao nung là?", options: { A: "CaCO3", B: "CaSO4.2H2O", C: "CaSO4.H2O", D: "CaSO4" }, answer: "C", explanation: "Thạch cao nung có công thức CaSO4.H2O (hoặc 0.5H2O)." },
+            { id: 7, question: "Kim loại kiềm thổ thuộc nhóm nào trong bảng tuần hoàn?", options: { A: "IA", B: "IIA", C: "IIIA", D: "VIIA" }, answer: "B", explanation: "Nhóm IIA gồm các kim loại kiềm thổ như Mg, Ca, Ba..." },
+            { id: 8, question: "Để bảo vệ vỏ tàu biển làm bằng thép, người ta gắn vào vỏ tàu khối kim loại nào?", options: { A: "Cu", B: "Zn", C: "Ag", D: "Pb" }, answer: "B", explanation: "Kẽm (Zn) hoạt động mạnh hơn Fe nên bị ăn mòn trước (ăn mòn điện hóa)." },
+            { id: 9, question: "Phản ứng đặc trưng của ankan là?", options: { A: "Cộng", B: "Thế", C: "Tách", D: "Trùng hợp" }, answer: "B", explanation: "Ankan là hidrocacbon no, phản ứng đặc trưng là phản ứng thế halogen." },
+            { id: 10, question: "Este nào sau đây có mùi chuối chín?", options: { A: "Isoamyl axetat", B: "Etyl butirat", C: "Geranyl axetat", D: "Benzyl axetat" }, answer: "A", explanation: "Isoamyl axetat (CH3COOC5H11) có mùi chuối chín đặc trưng." }
+        ];
+
+        let questionBank = [];
+        let currentPlayQuestions = [];
+        let state = resetState();
+
+        function resetState() {
+            return {
+                player: { name: "", class: "" },
+                lives: 3,
+                score: 0,
+                combo: 1,
+                maxCombo: 1,
+                comboCount: 0,
+                totalTime: 360,
+                timeTimer: null,
+                questionTime: 30,
+                qTimer: null,
+                currentQIndex: 0,
+                stage: 1,
+                zombiePos: 5,
+                playerPos: 20,
+                items: [],
+                activeEvent: null,
+                selectedOption: null,
+                correctCount: 0,
+                isGameOver: false,
+                itemEffects: { doorLocked: false, robot: false }
+            };
+        }
+
+        const stages = [
+            { id: 1, name: "Toa 5: Lên tàu", qCount: 3, points: 100, nextLabel: "TIẾN ĐẾN TOA 4", desc: "Cửa toa đã được khóa! Nhưng hệ thống điện phía trước đã ngừng hoạt động. Bạn phải nhanh chóng tiến sang toa tiếp theo." },
+            { id: 2, name: "Toa 4: Khởi động điện", qCount: 3, points: 150, nextLabel: "TIẾN ĐẾN TOA 3", desc: "Nguồn điện đã được khôi phục. Robot bảo vệ đang hoạt động, nhưng cửa điện tử dẫn tới khu vực đầu tàu vẫn bị khóa." },
+            { id: 3, name: "Toa 3: Mở đường", qCount: 2, points: 200, nextLabel: "TIẾN VÀO ĐẦU MÁY", desc: "Cửa đã mở! Đầu máy ở ngay phía trước. Đây là cơ hội cuối cùng để kích hoạt hệ thống an toàn." },
+            { id: 4, name: "Đầu máy: SAFE MODE", qCount: 2, points: 300, nextLabel: "KÍCH HOẠT SAFE MODE", desc: "" }
+        ];
+
+        const allItems = [
+            { id: 'flashlight', name: 'Đèn pin', icon: '🔦', desc: 'Loại 2 đáp án sai' },
+            { id: 'card', name: 'Thẻ từ', icon: '🔑', desc: 'Bỏ qua câu hỏi' },
+            { id: 'battery', name: 'Pin dự phòng', icon: '🔋', desc: '+15s thời gian tổng' },
+            { id: 'robot', name: 'Robot bảo vệ', icon: '🤖', desc: 'Chặn 1 lần sai' },
+            { id: 'lock', name: 'Khóa cửa', icon: '🚪', desc: 'Cầm chân Zombie 1 lượt' }
+        ];
+
+        // --- UTILS ---
+        const $ = id => document.getElementById(id);
+        
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            $(screenId).classList.add('active');
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function formatTime(secs) {
+            const m = Math.floor(secs / 60).toString().padStart(2, '0');
+            const s = (secs % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function renderMath(element) {
+            renderMathInElement(element, {
+                delimiters: [
+                    {left: "$$", right: "$$", display: true},
+                    {left: "$", right: "$", display: false}
+                ]
+            });
+        }
+
+        // Horizontal Typewriter Effect
+        function typeWriterHorizontal(element, text, speed, callback) {
+            element.innerHTML = "";
+            let i = 0;
+            function type() {
+                if (i < text.length) {
+                    element.innerHTML += text.charAt(i);
+                    i++;
+                    // Tự động cuộn xuống dưới cùng khi chữ dài ra
+                    element.parentElement.scrollTop = element.parentElement.scrollHeight;
+                    setTimeout(type, speed);
+                } else if (callback) {
+                    callback();
+                }
+            }
+            type();
+        }
+
+        // --- WORD PARSING ---
+        const questionRegex = /^(Câu\s*\d+|^\d+)\s*[.:)]\s*(.*)/i;
+        const optionRegex = /^([A-D])\s*[.:)]\s*(.*)/i;
+        const answerRegex = /^(Đáp án|ĐA|Answer|Đáp án đúng)\s*[:\s]*([A-D])/i;
+        const explainRegex = /^(Giải thích|GT|HD)\s*[:\s]*(.*)/i;
+
+        $('file-upload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (!file.name.endsWith('.docx')) {
+                alert("Chỉ chấp nhận file .docx");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(loadEvent) {
+                mammoth.extractRawText({arrayBuffer: loadEvent.target.result})
+                    .then(function(result) {
+                        parseWordContent(result.value);
+                    })
+                    .catch(function(err) {
+                        console.error(err);
+                        alert("Lỗi khi đọc file Word.");
+                    });
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        function parseWordContent(text) {
+            const lines = text.split('\n').map(l => l.trim()).filter(l => l);
+            let parsedBank = [];
+            let currentQ = null;
+
+            lines.forEach(line => {
+                let qMatch = line.match(questionRegex);
+                let optMatch = line.match(optionRegex);
+                let ansMatch = line.match(answerRegex);
+                let expMatch = line.match(explainRegex);
+
+                if (qMatch) {
+                    if (currentQ && Object.keys(currentQ.options).length === 4 && currentQ.answer) {
+                        parsedBank.push(currentQ);
+                    }
+                    currentQ = { question: qMatch[2], options: {}, answer: null, explanation: "" };
+                } else if (optMatch && currentQ) {
+                    currentQ.options[optMatch[1].toUpperCase()] = optMatch[2];
+                } else if (ansMatch && currentQ) {
+                    currentQ.answer = ansMatch[2].toUpperCase();
+                } else if (expMatch && currentQ) {
+                    currentQ.explanation = expMatch[2];
+                } else if (currentQ && Object.keys(currentQ.options).length < 4 && !currentQ.answer) {
+                    currentQ.question += " " + line;
+                }
+            });
+
+            if (currentQ && Object.keys(currentQ.options).length === 4 && currentQ.answer) {
+                parsedBank.push(currentQ);
+            }
+
+            if (parsedBank.length < 10) {
+                $('file-status').textContent = `Lỗi: Ngân hàng chỉ có ${parsedBank.length} câu hợp lệ (Cần ít nhất 10).`;
+                $('file-status').className = "text-sm text-red-400 mt-2";
+                questionBank = [];
+            } else {
+                questionBank = parsedBank;
+                $('file-status').textContent = `TẢI CÂU HỎI THÀNH CÔNG! (${parsedBank.length} câu hợp lệ)`;
+                $('file-status').className = "text-sm text-green-400 mt-2 block";
+                sounds.correct();
+            }
+        }
+
+        // --- GAME FLOW ---
+        $('btn-quick-play').addEventListener('click', () => {
+            $('player-name').value = "Người chơi ẩn danh";
+            $('player-class').value = "Khách";
+            questionBank = [...sampleQuestions];
+            $('btn-start').click();
+        });
+
+        $('btn-start').addEventListener('click', () => {
+            const name = $('player-name').value.trim();
+            const cls = $('player-class').value.trim();
+            
+            if (!name || !cls) {
+                alert("Vui lòng nhập Họ tên và Lớp.");
+                return;
+            }
+
+            if (questionBank.length < 10) {
+                if (confirm("Chưa có đủ 10 câu hỏi. Sử dụng dữ liệu mẫu?")) {
+                    questionBank = [...sampleQuestions];
+                } else {
+                    return;
+                }
+            }
+
+            state = resetState();
+            state.player.name = name;
+            state.player.class = cls;
+            
+            currentPlayQuestions = shuffle([...questionBank]).slice(0, 10);
+            
+            sounds.click();
+            switchScreen('story-screen');
+            playStory();
+        });
+
+        function playStory() {
+            const text = "Năm 2042.\nMột loại virus bí ẩn đã lan khắp thế giới. Chỉ trong vài ngày, hầu hết các thành phố đều bị phong tỏa.\nNhững đoàn tàu cứu hộ cuối cùng đang rời khỏi thành phố.\nBạn chạy đến nhà ga khi chuyến tàu cuối cùng đã bắt đầu chuyển bánh. Trong khoảnh khắc cuối cùng, bạn nhảy được lên toa tàu phía sau.\nNhưng virus đã xâm nhập đoàn tàu. Một số hành khách đã biến thành Zombie.\n\nHệ thống AI phát thông báo:\n'Muốn đến được đầu máy, bạn phải mở khóa từng toa tàu bằng kiến thức Hóa học. Nếu không, đoàn tàu sẽ thất thủ.'\nNhiệm vụ của bạn là tiến đến đầu máy và kích hoạt SAFE MODE.";
+            
+            $('btn-start-journey').classList.add('hidden');
+            $('btn-skip-story').classList.remove('hidden');
+            
+            typeWriterHorizontal($('story-text'), text, 40, () => {
+                $('btn-skip-story').classList.add('hidden');
+                $('btn-start-journey').classList.remove('hidden');
+            });
+        }
+
+        $('btn-skip-story').addEventListener('click', () => {
+            $('story-text').innerHTML = "Năm 2042...\n(Đã bỏ qua giới thiệu)\nNhiệm vụ của bạn là tiến đến đầu máy và kích hoạt SAFE MODE.";
+            $('btn-skip-story').classList.add('hidden');
+            $('btn-start-journey').classList.remove('hidden');
+        });
+
+        $('btn-start-journey').addEventListener('click', () => {
+            sounds.doorClose();
+            switchScreen('game-screen');
+            startGame();
+        });
+
+        function startGame() {
+            updateUI();
+            startTotalTimer();
+            loadQuestion();
+        }
+
+        // --- TIMERS ---
+        function startTotalTimer() {
+            clearInterval(state.timeTimer);
+            state.timeTimer = setInterval(() => {
+                if (state.isGameOver) return;
+                state.totalTime--;
+                
+                const uiTime = $('ui-total-time');
+                uiTime.textContent = formatTime(state.totalTime);
+                
+                if (state.totalTime <= 60) uiTime.className = "font-mono text-lg md:text-xl font-bold bg-slate-800 px-3 py-1 rounded border border-yellow-500 text-yellow-400";
+                if (state.totalTime <= 30) uiTime.className = "font-mono text-lg md:text-xl font-bold bg-slate-800 px-3 py-1 rounded border border-red-500 text-red-500 animate-pulse";
+                if (state.totalTime <= 10 && state.totalTime > 0) sounds.click();
+                
+                if (state.totalTime <= 0) {
+                    gameOver("Thời gian đã hết. Đoàn tàu chưa được kích hoạt chế độ an toàn.");
+                }
+            }, 1000);
+        }
+
+        function startQuestionTimer() {
+            clearInterval(state.qTimer);
+            let timeLeft = state.questionTime;
+            $('ui-question-time').textContent = timeLeft + "s";
+            
+            state.qTimer = setInterval(() => {
+                if (state.isGameOver) return;
+                timeLeft--;
+                $('ui-question-time').textContent = timeLeft + "s";
+                
+                if (timeLeft <= 0) {
+                    clearInterval(state.qTimer);
+                    handleTimeOut();
+                }
+            }, 1000);
+        }
+
+        // --- QUESTION LOGIC ---
+        function loadQuestion() {
+            if (state.currentQIndex >= 10) return;
+            
+            state.selectedOption = null;
+            $('btn-submit').disabled = true;
+            $('btn-submit').classList.remove('hidden');
+            $('btn-continue').classList.add('hidden');
+            $('ui-explanation').classList.add('hidden');
+            
+            const q = currentPlayQuestions[state.currentQIndex];
+            
+            $('ui-question-num').textContent = `Câu ${state.currentQIndex + 1}/10`;
+            $('ui-question-text').textContent = q.question;
+            
+            const optsContainer = $('ui-options');
+            optsContainer.innerHTML = '';
+            
+            ['A', 'B', 'C', 'D'].forEach(key => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn bg-slate-700 text-left p-3 md:p-4 rounded-lg text-base md:text-lg flex items-center gap-3';
+                btn.innerHTML = `<span class="bg-slate-900 w-8 h-8 rounded-full flex shrink-0 items-center justify-center font-bold">${key}</span> <span>${q.options[key]}</span>`;
+                btn.dataset.key = key;
+                btn.onclick = () => selectOption(btn, key);
+                optsContainer.appendChild(btn);
+            });
+            
+            renderMath($('ui-question-text'));
+            renderMath(optsContainer);
+            
+            // Check events
+            document.querySelector('.question-box').classList.remove('dark-mode-event');
+            if (state.activeEvent === 'blackout') {
+                document.querySelector('.question-box').classList.add('dark-mode-event');
+                state.activeEvent = null; 
+            }
+            
+            state.questionTime = (state.activeEvent === 'door_jam') ? 15 : 30;
+            if(state.activeEvent === 'door_jam') state.activeEvent = null;
+
+            renderItems();
+            startQuestionTimer();
+            
+            // Cuộn câu hỏi lên đầu
+            document.querySelector('.question-box .overflow-y-auto').scrollTop = 0;
+        }
+
+        function selectOption(btn, key) {
+            document.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            state.selectedOption = key;
+            $('btn-submit').disabled = false;
+            sounds.click();
+        }
+
+        $('btn-submit').addEventListener('click', () => {
+            if (!state.selectedOption) return;
+            clearInterval(state.qTimer);
+            checkAnswer(state.selectedOption);
+        });
+
+        function handleTimeOut() {
+            state.selectedOption = null;
+            checkAnswer(null);
+        }
+
+        function checkAnswer(selectedKey) {
+            const q = currentPlayQuestions[state.currentQIndex];
+            const isCorrect = selectedKey === q.answer;
+            
+            document.querySelectorAll('.option-btn').forEach(btn => {
+                btn.disabled = true;
+                btn.classList.add('disabled');
+                if (btn.dataset.key === q.answer) {
+                    btn.classList.remove('disabled');
+                    btn.classList.add('correct');
+                } else if (btn.dataset.key === selectedKey && !isCorrect) {
+                    btn.classList.add('wrong');
+                }
+            });
+
+            if (isCorrect) {
+                sounds.correct();
+                state.correctCount++;
+                state.comboCount++;
+                updateCombo();
+                
+                const pts = stages[state.stage - 1].points * state.combo;
+                state.score += pts;
+                state.playerPos = Math.min(90, state.playerPos + 8);
+                
+                showFloatingText(`+${pts}`, 'text-green-400');
+            } else {
+                sounds.wrong();
+                state.comboCount = 0;
+                updateCombo();
+                
+                if (state.itemEffects.robot) {
+                    state.itemEffects.robot = false;
+                    showFloatingText(`Robot đã đỡ đòn!`, 'text-blue-400');
+                } else {
+                    loseLife();
+                    if (!state.itemEffects.doorLocked) {
+                        state.zombiePos += 12; 
+                        sounds.zombie();
+                    } else {
+                        state.itemEffects.doorLocked = false;
+                        showFloatingText(`Zombie bị khóa chân!`, 'text-yellow-400');
+                    }
+                }
+            }
+
+            updateUI();
+
+            if (q.explanation) {
+                $('ui-explanation').classList.remove('hidden');
+                $('ui-explanation-text').textContent = q.explanation;
+                renderMath($('ui-explanation'));
+                // Cuộn xuống lời giải
+                const scrollArea = document.querySelector('.question-box .overflow-y-auto');
+                scrollArea.scrollTop = scrollArea.scrollHeight;
+            }
+
+            $('btn-submit').classList.add('hidden');
+            
+            if (!state.isGameOver) {
+                $('btn-continue').classList.remove('hidden');
+                $('btn-continue').focus(); 
+            }
+        }
+
+        $('btn-continue').addEventListener('click', handleNextStep);
+
+        function handleNextStep() {
+            state.currentQIndex++;
+            const currentStageObj = stages[state.stage - 1];
+            
+            const qPassedInStage = state.currentQIndex - stages.slice(0, state.stage - 1).reduce((acc, s) => acc + s.qCount, 0);
+            
+            if (qPassedInStage >= currentStageObj.qCount) {
+                if (state.stage === 4) {
+                    gameWin();
+                } else {
+                    showStageTransition();
+                }
+            } else {
+                loadQuestion();
+            }
+        }
+
+        // --- STAGE & EVENTS ---
+        function showStageTransition() {
+            clearInterval(state.qTimer);
+            const currentStageObj = stages[state.stage - 1];
+            sounds.doorClose();
+            
+            $('transition-title').textContent = `HOÀN THÀNH ${currentStageObj.name.toUpperCase()}`;
+            
+            switchScreen('transition-screen');
+            $('btn-next-stage').classList.add('hidden');
+            $('transition-reward').classList.add('hidden');
+            
+            typeWriterHorizontal($('transition-text'), currentStageObj.desc, 30, () => {
+                if (Math.random() > 0.3) {
+                    const availableItems = allItems.filter(i => !state.items.includes(i.id));
+                    if (availableItems.length > 0) {
+                        const drop = availableItems[Math.floor(Math.random() * availableItems.length)];
+                        state.items.push(drop.id);
+                        $('transition-reward').classList.remove('hidden');
+                        $('reward-icon').textContent = drop.icon;
+                        $('reward-name').textContent = drop.name;
+                        sounds.playTone(880, 'sine', 0.2);
+                    }
+                }
+                
+                $('btn-next-stage').innerHTML = `${currentStageObj.nextLabel} <i class="fa-solid fa-arrow-right ml-2"></i>`;
+                $('btn-next-stage').classList.remove('hidden');
+            });
+        }
+
+        $('btn-next-stage').addEventListener('click', () => {
+            state.stage++;
+            updateUI();
+            
+            if (Math.random() > 0.6) {
+                triggerRandomEvent();
+            } else {
+                switchScreen('game-screen');
+                loadQuestion();
+            }
+        });
+
+        function triggerRandomEvent() {
+            const events = [
+                { id: 'alarm', icon: '🚨', title: 'BÁO ĐỘNG!', desc: 'Zombie lao tới nhanh hơn!', action: () => { state.zombiePos += 10; sounds.alarm(); } },
+                { id: 'blackout', icon: '💡', title: 'MẤT ĐIỆN!', desc: 'Toa tàu chìm trong bóng tối.', action: () => { state.activeEvent = 'blackout'; sounds.wrong(); } },
+                { id: 'door_jam', icon: '🚪', title: 'CỬA KẸT!', desc: 'Câu tiếp theo chỉ có 15 giây.', action: () => { state.activeEvent = 'door_jam'; sounds.click(); } }
+            ];
+            
+            const ev = events[Math.floor(Math.random() * events.length)];
+            ev.action();
+            
+            $('event-icon').textContent = ev.icon;
+            $('event-title').textContent = ev.title;
+            $('event-desc').textContent = ev.desc;
+            
+            $('event-popup').classList.remove('hidden');
+            $('event-popup').classList.add('flex');
+        }
+
+        $('btn-continue-event').addEventListener('click', () => {
+            $('event-popup').classList.add('hidden');
+            $('event-popup').classList.remove('flex');
+            updateUI();
+            switchScreen('game-screen');
+            loadQuestion();
+        });
+
+        // --- ITEMS ---
+        function renderItems() {
+            const container = $('ui-items');
+            container.innerHTML = '';
+            
+            state.items.forEach(itemId => {
+                const itemDef = allItems.find(i => i.id === itemId);
+                const btn = document.createElement('button');
+                btn.className = 'item-btn bg-slate-700 hover:bg-slate-600 border border-slate-600 rounded p-2 text-xl shadow-lg';
+                btn.title = itemDef.desc;
+                btn.innerHTML = itemDef.icon;
+                btn.onclick = () => useItem(itemId, btn);
+                container.appendChild(btn);
+            });
+        }
+
+        function useItem(itemId, btnElement) {
+            btnElement.disabled = true;
+            state.items = state.items.filter(id => id !== itemId);
+            sounds.click();
+            
+            if (itemId === 'flashlight') {
+                const q = currentPlayQuestions[state.currentQIndex];
+                const wrongKeys = ['A','B','C','D'].filter(k => k !== q.answer);
+                shuffle(wrongKeys);
+                const toRemove = wrongKeys.slice(0, 2);
+                
+                document.querySelectorAll('.option-btn').forEach(b => {
+                    if (toRemove.includes(b.dataset.key)) {
+                        b.classList.add('invisible');
+                    }
+                });
+            } 
+            else if (itemId === 'card') {
+                clearInterval(state.qTimer);
+                showFloatingText('Đã bỏ qua', 'text-blue-400');
+                setTimeout(() => handleNextStep(), 1000);
+            }
+            else if (itemId === 'battery') {
+                state.totalTime += 15;
+                showFloatingText('+15s', 'text-green-400');
+            }
+            else if (itemId === 'robot') {
+                state.itemEffects.robot = true;
+                showFloatingText('Kích hoạt khiên', 'text-blue-400');
+            }
+            else if (itemId === 'lock') {
+                state.itemEffects.doorLocked = true;
+                showFloatingText('Đã chốt cửa', 'text-yellow-400');
+            }
+        }
+
+        // --- CORE LOGIC ---
+        function updateCombo() {
+            if (state.comboCount >= 4) state.combo = 5;
+            else if (state.comboCount >= 3) state.combo = 3;
+            else if (state.comboCount >= 2) state.combo = 2;
+            else state.combo = 1;
+            
+            if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+        }
+
+        function loseLife() {
+            state.lives--;
+            if (state.lives >= 0) {
+                $(`life-${state.lives + 1}`).className = "text-slate-700";
+            }
+            if (state.lives <= 0) {
+                gameOver("Zombie đã bắt được bạn hoặc bạn đã mất hết mạng.");
+            }
+        }
+
+        function updateUI() {
+            $('ui-name').textContent = state.player.name;
+            $('ui-class').textContent = state.player.class;
+            $('ui-score').textContent = state.score;
+            $('ui-stage').textContent = stages[state.stage - 1].name;
+            
+            const comboEl = $('ui-combo-container');
+            $('ui-combo').textContent = state.combo;
+            if (state.combo > 1) {
+                comboEl.classList.add('animate-pulse', 'text-red-500');
+                comboEl.classList.remove('text-orange-400');
+            } else {
+                comboEl.classList.remove('animate-pulse', 'text-red-500');
+                comboEl.classList.add('text-orange-400');
+            }
+
+            if (state.zombiePos >= state.playerPos - 5) {
+                if(!state.isGameOver) gameOver("Zombie đã đuổi kịp bạn!");
+            }
+            
+            $('icon-player').style.left = `${state.playerPos}%`;
+            $('icon-zombie').style.left = `${state.zombiePos}%`;
+        }
+
+        function showFloatingText(text, colorClass) {
+            const floatEl = document.createElement('div');
+            floatEl.className = `absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-3xl md:text-4xl font-bold ${colorClass} z-50 pointer-events-none`;
+            floatEl.style.textShadow = "2px 2px 0 #000";
+            floatEl.textContent = text;
+            
+            floatEl.animate([
+                { opacity: 0, transform: 'translate(-50%, -30%)' },
+                { opacity: 1, transform: 'translate(-50%, -50%)' },
+                { opacity: 0, transform: 'translate(-50%, -70%)' }
+            ], { duration: 1500, easing: 'ease-out' });
+            
+            document.querySelector('.question-box').appendChild(floatEl);
+            setTimeout(() => floatEl.remove(), 1500);
+        }
+
+        // --- END GAME ---
+        function getRank(score) {
+            if (score < 800) return "🚶 NGƯỜI SỐNG SÓT";
+            if (score < 1200) return "🛡 BẢO VỆ TÀU";
+            if (score < 1700) return "🚆 TRƯỞNG TOA";
+            return "👑 ANH HÙNG";
+        }
+
+        function gameOver(reason) {
+            state.isGameOver = true;
+            clearInterval(state.qTimer);
+            clearInterval(state.timeTimer);
+            
+            sounds.wrong(); 
+            
+            $('end-title').textContent = "THẤT BẠI";
+            $('end-title').className = "title-font text-4xl md:text-5xl font-bold mb-2 text-red-500";
+            $('end-subtitle').textContent = reason;
+            $('edu-message').classList.add('hidden');
+            
+            finalizeEndScreen();
+        }
+
+        function gameWin() {
+            state.isGameOver = true;
+            clearInterval(state.qTimer);
+            clearInterval(state.timeTimer);
+            
+            sounds.win();
+            
+            $('end-title').textContent = "CHIẾN THẮNG!";
+            $('end-title').className = "title-font text-4xl md:text-5xl font-bold mb-2 text-green-400";
+            $('end-subtitle').textContent = "Bạn đã kích hoạt thành công SAFE MODE và đưa đoàn tàu đến vùng an toàn!";
+            $('edu-message').classList.remove('hidden');
+            
+            finalizeEndScreen();
+        }
+
+        function finalizeEndScreen() {
+            $('end-score').textContent = state.score;
+            $('end-correct').textContent = `${state.correctCount}/10`;
+            $('end-combo').textContent = `x${state.maxCombo}`;
+            
+            const timeUsed = 360 - state.totalTime;
+            $('end-time').textContent = formatTime(Math.max(0, timeUsed));
+            
+            const rank = getRank(state.score);
+            $('end-rank').textContent = rank;
+            
+            saveToLeaderboard({
+                name: state.player.name,
+                class: state.player.class,
+                score: state.score,
+                correct: state.correctCount,
+                rank: rank
+            });
+            
+            setTimeout(() => switchScreen('end-screen'), 1000);
+        }
+
+        // --- LEADERBOARD ---
+        function saveToLeaderboard(record) {
+            let lb = JSON.parse(localStorage.getItem('zombieQuizLB') || '[]');
+            lb.push(record);
+            lb.sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                return b.correct - a.correct;
+            });
+            lb = lb.slice(0, 10);
+            localStorage.setItem('zombieQuizLB', JSON.stringify(lb));
+        }
+
+        function showLeaderboard() {
+            const lb = JSON.parse(localStorage.getItem('zombieQuizLB') || '[]');
+            const tbody = $('leaderboard-body');
+            tbody.innerHTML = '';
+            
+            if (lb.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-500">Chưa có dữ liệu</td></tr>';
+            } else {
+                lb.forEach((r, idx) => {
+                    const tr = document.createElement('tr');
+                    tr.className = "border-b border-slate-800 hover:bg-slate-800/50 transition";
+                    let rankIcon = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1;
+                    tr.innerHTML = `
+                        <td class="p-3 font-bold text-lg">${rankIcon}</td>
+                        <td class="p-3 font-medium whitespace-nowrap">${r.name}</td>
+                        <td class="p-3 text-slate-400">${r.class}</td>
+                        <td class="p-3 font-bold text-yellow-400">${r.score}</td>
+                        <td class="p-3 text-xs md:text-sm whitespace-nowrap">${r.rank}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+            
+            switchScreen('leaderboard-screen');
+        }
+
+        $('btn-leaderboard-home').addEventListener('click', showLeaderboard);
+        $('btn-leaderboard-end').addEventListener('click', showLeaderboard);
+        $('btn-close-lb').addEventListener('click', () => {
+            if(state.isGameOver) switchScreen('end-screen');
+            else switchScreen('home-screen');
+        });
+        
+        $('btn-clear-lb').addEventListener('click', () => {
+            if(confirm("Bạn có chắc chắn muốn xóa bảng xếp hạng?")) {
+                localStorage.removeItem('zombieQuizLB');
+                showLeaderboard();
+            }
+        });
+
+        // Navigation bindings
+        $('btn-home').addEventListener('click', () => {
+            document.querySelectorAll('[id^="life-"]').forEach(el => el.className = "text-red-500");
+            switchScreen('home-screen');
+        });
+        
+        $('btn-replay').addEventListener('click', () => {
+            document.querySelectorAll('[id^="life-"]').forEach(el => el.className = "text-red-500");
+            $('btn-start').click(); 
+        });
+
+    </script>
+</body>
+</html>
